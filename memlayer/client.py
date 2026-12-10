@@ -1,4 +1,5 @@
 from .storage.chroma import ChromaStorage
+from .storage.postgres import PostgresStorage
 from .storage.memgraph import MemgraphStorage
 from .wrappers.openai import OpenAIWrapper
 from .wrappers.ollama import OllamaWrapper
@@ -20,7 +21,8 @@ class Memory:
                  user_id: str = "default_user",
                  embedding_model: BaseEmbeddingModel = None,
                  salience_threshold: float = 0.1,
-                 scheduler_interval_seconds: int = 60):
+                 scheduler_interval_seconds: int = 60,
+                 database_url: str = None):
 
         self.user_id = user_id
         
@@ -38,8 +40,13 @@ class Memory:
 
         if mode == "embedded":
             print(f"Initializing Memlayer in embedded mode at '{storage_path}'...")
-            # Pass the embedding model's dimension to the storage
-            self.vector_storage = ChromaStorage(storage_path, dimension=self.embedding_model.dimension)
+            # Pass the embedding model's dimension to the storage.
+            # With database_url set (e.g. a Floo app's managed Postgres
+            # DATABASE_URL), memories live in Postgres instead of ChromaDB.
+            if database_url:
+                self.vector_storage = PostgresStorage(database_url, dimension=self.embedding_model.dimension)
+            else:
+                self.vector_storage = ChromaStorage(storage_path, dimension=self.embedding_model.dimension)
             self.graph_storage = NetworkXStorage(storage_path)
             print("Initializing SchedulerService...")
             self.scheduler = SchedulerService(
@@ -62,6 +69,8 @@ class Memory:
         print("Closing Memlayer...")
         if hasattr(self, 'scheduler') and self.scheduler:
             self.scheduler.stop()
+        if hasattr(self, 'vector_storage') and self.vector_storage:
+            self.vector_storage.close()
     def wrap(self, llm_client):
         client_type_str = str(type(llm_client)).lower()
         
