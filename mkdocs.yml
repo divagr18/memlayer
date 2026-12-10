@@ -64,6 +64,7 @@ nav:
 
   - Storage:
       - Chroma: storage/chroma.md
+      - Postgres (Floo): storage/postgres.md
       - NetworkX Graph: storage/networkx.md
 
   - Tuning:
